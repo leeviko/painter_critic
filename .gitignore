@@ -4,3 +4,5 @@
 .adk
 
 __pycache__
+
+outputs/**
