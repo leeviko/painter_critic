@@ -36,7 +36,7 @@ class Canvas:
         Args:
             top_left: Top-left corner as [x, y].
             bottom_right: Bottom-right corner as [x, y].
-            color: Fill color, e.g. "red" or "#FF0000".
+            color: Fill color, e.g. red or #FF0000.
         """
         self.draw.rectangle(
             [tuple(top_left), tuple(bottom_right)],
@@ -54,7 +54,7 @@ class Canvas:
         Args:
             center: Center point as [x, y].
             radius: Circle radius in pixels.
-            color: Fill color, e.g. "red" or "#FF0000".
+            color: Fill color, e.g. red or #FF0000.
         """
         self.draw.circle(
             tuple(center),
@@ -74,7 +74,7 @@ class Canvas:
         Args:
             start: Starting point as [x, y].
             end: Ending point as [x, y].
-            color: Line color, e.g. "red" or "#FF0000".
+            color: Line color, e.g. red or #FF0000.
             width: Line thickness in pixels. Defaults to 1.
         """
         self.draw.line(
@@ -96,7 +96,7 @@ class Canvas:
             vertex1: First vertex as [x, y].
             vertex2: Second vertex as [x, y].
             vertex3: Third vertex as [x, y].
-            color: Fill color, e.g. "red" or "#FF0000".
+            color: Fill color, e.g. red or #FF0000.
         """
         self.draw.polygon(
             [tuple(vertex1), tuple(vertex2), tuple(vertex3)],

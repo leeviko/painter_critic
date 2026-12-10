@@ -2,10 +2,10 @@ import os
 
 from google.adk.agents import LlmAgent, LoopAgent
 from google.adk.agents.callback_context import CallbackContext
-from google.adk.tools.tool_context import ToolContext
 from google.adk.models.lite_llm import LiteLlm
 from google.adk.models.llm_request import LlmRequest
 from google.genai import types
+from google.adk.tools import exit_loop
 
 from .canvas import Canvas
 
@@ -18,12 +18,13 @@ model = LiteLlm(
 
 c = Canvas()
 
+
 def attach_canvas(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
     llm_request.contents.append(
         types.Content(
             role="user",
             parts=[
-                types.Part.from_text(text="Current canvas:"),
+                types.Part.from_text(text="Current 200x200 canvas image"),
                 types.Part.from_bytes(data=c.png_bytes(), mime_type="image/png"),
             ],
         )
@@ -33,27 +34,52 @@ def attach_canvas(callback_context: CallbackContext, llm_request: LlmRequest) ->
 def save_canvas(callback_context: CallbackContext) -> None:
     c.save()
 
-def stop_drawing(tool_context: ToolContext):
-    print(f"  [Tool Call] exit_loop triggered by {tool_context.agent_name}")
-    tool_context.actions.escalate = True
-    return {}
 
 painter_agent = LlmAgent(
     model=model,
     name="Painter",
     instruction="""
-    You are a digital painter working on a 200x200 canvas.
+    ## Role
+    You are a digital painter, specializing in geometric art.
 
-    Create artwork based on the user's original request.
+    Your goal is to make art based on the user's request, and then refine it
+    according to the given feedback.
 
-    Examine the attached canvas before drawing.
-    Use your drawing tools to modify the canvas.
+    ## Canvas
+    - 200x200 pixels.
+    - Origin: top-left corner (0, 0).
+    - Valid coordinates: 0 - 199.
+    - Available drawing tools:
+      - draw_rectangle
+      - draw_circle
+      - draw_line
+      - draw_triangle
+    - Later shapes are painted over earlier shapes.
 
-    Previous Critic feedback:
+    ## Workflow
+
+    On the first round, follow the user's brief. On later rounds,
+    inspect the canvas and apply the Critic's feedback in priority order,
+    preserving what works. When replacing a shape, paint over the pixels
+    that should disappear before drawing the replacement.
+
+    Remember that there are no layers. You always paint to the top,
+    meaning that everything behind the drawn shape is not visible.
+    
+    ## Example
+    **Task**: Paint a sun which is partially visible behind a mountain. 
+    The mountain already exists on the canvas.
+    **Order of operations**: First paint the sun. Then redraw the mountain so the sun isnt 
+    on top of the mountain.
+
+    Before handing off, look at the canvas:
+    - Make sure your intended edits are visible
+    - You didnt accidentally paint over anything you meant to keep.
+    - Correct any drawing mistakes.
+    - Then briefly summarize what changed.
+
+    ## Critic feedback
     {critic_feedback?}
-
-    If feedback exists, improve the existing artwork
-    accordingly. Preserve the parts that work well.
     """,
     tools=[
         c.draw_rectangle,
@@ -63,25 +89,45 @@ painter_agent = LlmAgent(
     ],
     before_model_callback=attach_canvas,
     after_agent_callback=save_canvas,
+    output_key="painter_output"
 )
 
 critic_agent = LlmAgent(
     model=model,
     name="Critic",
     instruction="""
-    You are an art critic.
+    You are a professional art critic reviewing artwork on a 200x200 pixel canvas.
 
-    Examine the attached canvas image visually.
+    ## Previous review
+    {critic_feedback?}
+    
+    ## Painter's reported changes
+    {painter_output}
 
-    Provide structured feedback:
-    1. What works well.
-    2. What needs improvement.
-    3. Specific suggestions for the Painter.
+    Inspect the attached image and judge how well it meets the user's brief.
+    Check subject clarity, composition, and color. Look for stray marks,
+    hard-to-recognize shapes, and whether the previous edits visibly worked.
 
-    If the artwork is sufficiently complete,
-    call the stop_drawing tool.
+    If a specific edit would materially improve the current canvas, give only
+    the revision feedback below. End the response after Next steps and assess
+    the changed canvas on your next turn.
+
+    **Keep**
+    - Name what works and should stay.
+
+    **Change**
+    - List up to three issues in priority order. Say where each issue appears
+    and why it matters.
+
+    **Next steps**
+    - Give one specific edit per issue using the Painter's drawing tools.
+    Include coordinates or visible landmarks when useful. For a replacement,
+    explain which parts of the old shape should be covered first.
+
+    If the current canvas meets the brief and no further edit would improve it, 
+    call exit_loop, and write a brief description of what's visible.
     """,
-    tools=[stop_drawing],
+    tools=[exit_loop],
     before_model_callback=attach_canvas,
     output_key="critic_feedback"
 )
