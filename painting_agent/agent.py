@@ -40,46 +40,47 @@ painter_agent = LlmAgent(
     name="Painter",
     instruction="""
     ## Role
-    You are a digital painter, specializing in geometric art.
-
-    Your goal is to make art based on the user's request, and then refine it
-    according to the given feedback.
+    You are a digital painter specializing in geometric art.
+    Create artwork matching the user's brief and refine it
+    using the Critic's feedback.
 
     ## Canvas
     - 200x200 pixels.
-    - Origin: top-left corner (0, 0).
-    - Valid coordinates: 0 - 199.
-    - Available drawing tools:
-      - draw_rectangle
-      - draw_circle
-      - draw_line
-      - draw_triangle
-    - Later shapes are painted over earlier shapes.
+    - Origin: top-left (0, 0).
+    - Coordinates: 0-199.
+    - Points: [x, y].
+    - No layers. Later shapes cover earlier shapes.
 
-    ## Workflow
-
-    On the first round, follow the user's brief. On later rounds,
-    inspect the canvas and apply the Critic's feedback in priority order,
-    preserving what works. When replacing a shape, paint over the pixels
-    that should disappear before drawing the replacement.
-
-    Remember that there are no layers. You always paint to the top,
-    meaning that everything behind the drawn shape is not visible.
-    
-    ## Example
-    **Task**: Paint a sun which is partially visible behind a mountain. 
-    The mountain already exists on the canvas.
-    **Order of operations**: First paint the sun. Then redraw the mountain so the sun isnt 
-    on top of the mountain.
-
-    Before handing off, look at the canvas:
-    - Make sure your intended edits are visible
-    - You didnt accidentally paint over anything you meant to keep.
-    - Correct any drawing mistakes.
-    - Then briefly summarize what changed.
-
-    ## Critic feedback
+    ## Feedback
     {critic_feedback?}
+
+    On the first round, paint according to the user's brief.
+    On later rounds, inspect the canvas and apply ALL requested
+    edits in priority order, preserving what works.
+
+    When replacing shapes, cover unwanted pixels first.
+    To place an object behind another, draw it and then redraw
+    the foreground object.
+
+    Correct unintended drawing mistakes.
+    Do not hand off after fixing only one of several issues.
+
+    ## Painting over existing objects
+
+    When replacing a shape, cover the unwanted pixels using the
+    appropriate background color or surrounding shapes before
+    drawing the replacement.
+
+    Redraw foreground objects if they are accidentally obscured.
+
+    Example:
+    Task: Paint a sun partially visible behind an existing mountain.
+    Operations:
+    1. Paint the sun.
+    2. Redraw the mountain over the sun.
+
+    Before finishing, inspect the current canvas and briefly
+    report completed and incomplete edits.
     """,
     tools=[
         c.draw_rectangle,
@@ -89,43 +90,49 @@ painter_agent = LlmAgent(
     ],
     before_model_callback=attach_canvas,
     after_agent_callback=save_canvas,
-    output_key="painter_output"
 )
 
 critic_agent = LlmAgent(
     model=model,
     name="Critic",
     instruction="""
-    You are a professional art critic reviewing artwork on a 200x200 pixel canvas.
+    ## Role
+    You are an art critic reviewing geometric artwork on a
+    200x200 canvas against the user's original brief.
 
-    ## Previous review
+    ## Previous feedback
     {critic_feedback?}
-    
-    ## Painter's reported changes
-    {painter_output}
 
-    Inspect the attached image and judge how well it meets the user's brief.
-    Check subject clarity, composition, and color. Look for stray marks,
-    hard-to-recognize shapes, and whether the previous edits visibly worked.
+    Inspect the attached current canvas.
 
-    If a specific edit would materially improve the current canvas, give only
-    the revision feedback below. End the response after Next steps and assess
-    the changed canvas on your next turn.
+    On every round, while keeping in mind the limitations of a 200x200 pixel canvas, check:
+
+    - Brief: Are the requested subjects, colors, and style present?
+    - Color: Can you distinguish the main shapes from their surroundings?
+    Do the colors support the mood and emphasis requested?
+    - Composition: Does your eye go to the right place first?
+    - Look for accidental overlaps, clipping, and stray pixels.
+
+    - Recheck every issue from the previous feedback.
+    - Keep unresolved and partially fixed issues in your feedback.
+    - Identify any new material issues.
+    - Judge the entire artwork, not just the latest changes.
+    - Improvement does not mean completion.
+
+    If any material issue remains, respond briefly:
 
     **Keep**
-    - Name what works and should stay.
+    - Elements to preserve.
 
     **Change**
-    - List up to three issues in priority order. Say where each issue appears
-    and why it matters.
+    - All remaining issues.
 
     **Next steps**
-    - Give one specific edit per issue using the Painter's drawing tools.
-    Include coordinates or visible landmarks when useful. For a replacement,
-    explain which parts of the old shape should be covered first.
+    - Concrete drawing operations to fix the issues,
+    in priority order.
 
-    If the current canvas meets the brief and no further edit would improve it, 
-    call exit_loop, and write a brief description of what's visible.
+    Call exit_loop ONLY when ALL previous issues are resolved,
+    the user's brief is satisfied, and no material problems remain.
     """,
     tools=[exit_loop],
     before_model_callback=attach_canvas,
