@@ -26,74 +26,82 @@ class Canvas:
             return buffer.getvalue()
 
     def draw_rectangle(
-        self, 
-        x1: int, y1: int,
-        x2: int, y2: int,
+        self,
+        top_left: list[int],
+        bottom_right: list[int],
         color: str
     ):
         """Draw a filled rectangle on the canvas.
 
         Args:
-            x1: X-coordinate of the top-left corner.
-            y1: Y-coordinate of the top-left corner.
-            x2: X-coordinate of the bottom-right corner.
-            y2: X-coordinate of the bottom-right corner.
+            top_left: Top-left corner as [x, y].
+            bottom_right: Bottom-right corner as [x, y].
             color: Fill color, e.g. "red" or "#FF0000".
         """
-        self.draw.rectangle((x1, y1, x2, y2), fill=color)
+        self.draw.rectangle(
+            [tuple(top_left), tuple(bottom_right)],
+            fill=color
+        )
 
     def draw_circle(
-        self, 
-        x: int, y: int,
-        radius: int, color: str
+        self,
+        center: list[int],
+        radius: int,
+        color: str
     ):
-        """Draw a solid circle on the canvas.
+        """Draw a filled circle on the canvas.
 
         Args:
-            x: X-coordinate of the center.
-            y: Y-coordinate of the center.
+            center: Center point as [x, y].
             radius: Circle radius in pixels.
             color: Fill color, e.g. "red" or "#FF0000".
         """
-        self.draw.circle((x, y), radius=radius, fill=color)
+        self.draw.circle(
+            tuple(center),
+            radius=radius,
+            fill=color
+        )
 
     def draw_line(
         self,
-        x1: int, y1: int,
-        x2: int, y2: int,
-        color: str
+        start: list[int],
+        end: list[int],
+        color: str,
+        width: int = 1
     ):
         """Draw a straight line on the canvas.
 
         Args:
-            x1: X-coordinate of the starting point.
-            y1: Y-coordinate of the starting point.
-            x2: X-coordinate of the ending point.
-            y2: X-coordinate of the ending point.
-            color: Fill color, e.g. "red" or "#FF0000".
+            start: Starting point as [x, y].
+            end: Ending point as [x, y].
+            color: Line color, e.g. "red" or "#FF0000".
+            width: Line thickness in pixels. Defaults to 1.
         """
-        self.draw.line((x1, y1, x2, y2), fill=color)
+        self.draw.line(
+            [tuple(start), tuple(end)],
+            fill=color,
+            width=width
+        )
 
     def draw_triangle(
         self,
-        x1: int, y1: int,
-        x2: int, y2: int,
-        x3: int, y3: int,
+        vertex1: list[int],
+        vertex2: list[int],
+        vertex3: list[int],
         color: str
     ):
-        """Draw a filled triangle on the canvas.
+        """Draw a filled triangle using exactly three vertices.
 
         Args:
-            x1: X-coordinate of the first vertex.
-            y1: Y-coordinate of the first vertex.
-            x2: X-coordinate of the second vertex.
-            y2: Y-coordinate of the second vertex.
-            x3: X-coordinate of the third vertex.
-            y3: Y-coordinate of the third vertex.
+            vertex1: First vertex as [x, y].
+            vertex2: Second vertex as [x, y].
+            vertex3: Third vertex as [x, y].
             color: Fill color, e.g. "red" or "#FF0000".
         """
-        self.draw.polygon([(x1, y1), (x2, y2), (x3, y3)], fill=color)
-
+        self.draw.polygon(
+            [tuple(vertex1), tuple(vertex2), tuple(vertex3)],
+            fill=color
+        )
 
 if __name__ == "__main__":
     canvas = Canvas("test")
