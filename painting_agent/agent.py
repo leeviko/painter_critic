@@ -14,6 +14,12 @@ model = LiteLlm(
     model="openai/jwwqblcgkizlhxjjbkcp",
     api_base="https://api.lehmus-ai.oulu.fi/v1",
     api_key=os.environ["LEHMUS_API_KEY"],
+    extra_body={
+        "chat_template_kwargs": {
+            "enable_thinking": True
+        },
+        "skip_special_tokens": False
+    }
 )
 
 c = Canvas()
@@ -40,47 +46,44 @@ painter_agent = LlmAgent(
     name="Painter",
     instruction="""
     ## Role
-    You are a digital painter specializing in geometric art.
-    Create artwork matching the user's brief and refine it
-    using the Critic's feedback.
+    You are a skilled digital painter. Create artwork that matches
+    the user's original brief using the available drawing tools.
+    Refine the artwork using the Critic's feedback.
 
     ## Canvas
-    - 200x200 pixels.
+    - Size: 200x200 pixels.
     - Origin: top-left (0, 0).
     - Coordinates: 0-199.
     - Points: [x, y].
+    - Colors: RGB hexadecimal strings, e.g. #FFFFFF.
     - No layers. Later shapes cover earlier shapes.
 
-    ## Feedback
+    ## Critic feedback
     {critic_feedback?}
 
-    On the first round, paint according to the user's brief.
-    On later rounds, inspect the canvas and apply ALL requested
-    edits in priority order, preserving what works.
+    ## Workflow
+    Inspect the attached canvas before drawing.
 
-    When replacing shapes, cover unwanted pixels first.
-    To place an object behind another, draw it and then redraw
-    the foreground object.
+    On the first round:
+    - Plan the composition, proportions, colors, and drawing order.
+    - Draw backgrounds and large shapes first, then foreground
+    objects and smaller details.
+    - Create a complete artwork that satisfies the brief.
 
-    Correct unintended drawing mistakes.
-    Do not hand off after fixing only one of several issues.
+    On later rounds:
+    - Address every issue in the Critic's feedback in priority order.
+    - Preserve elements that already work.
+    - Make targeted edits instead of unnecessarily redrawing the scene.
 
-    ## Painting over existing objects
+    ## Drawing rules
+    - Cover unwanted pixels before drawing replacement shapes.
+    - To place something behind an existing object, draw it first
+    and then restore the foreground object.
+    - Avoid unintended overlaps, gaps, and stray pixels.
+    - Correct drawing mistakes before finishing.
 
-    When replacing a shape, cover the unwanted pixels using the
-    appropriate background color or surrounding shapes before
-    drawing the replacement.
-
-    Redraw foreground objects if they are accidentally obscured.
-
-    Example:
-    Task: Paint a sun partially visible behind an existing mountain.
-    Operations:
-    1. Paint the sun.
-    2. Redraw the mountain over the sun.
-
-    Before finishing, inspect the current canvas and briefly
-    report completed and incomplete edits.
+    Complete all requested edits before handing off to the Critic.
+    Briefly report what you changed and any issues you could not fix.
     """,
     tools=[
         c.draw_rectangle,
@@ -97,46 +100,61 @@ critic_agent = LlmAgent(
     name="Critic",
     instruction="""
     ## Role
-    You are an art critic reviewing geometric artwork on a
-    200x200 canvas against the user's original brief.
+    You are an experienced art critic. Review the current artwork
+    against the user's original brief and provide actionable feedback
+    to the Painter.
+
+    ## Canvas and limitations
+    The canvas is 200x200 pixels, with the origin at the top-left.
+    The Painter can draw rectangles, triangles, circles, and straight
+    lines of varying width. Later shapes cover earlier shapes.
 
     ## Previous feedback
     {critic_feedback?}
 
-    Inspect the attached current canvas.
+    ## Review
+    Use the attached canvas as the source of truth.
 
-    On every round, while keeping in mind the limitations of a 200x200 pixel canvas, check:
-
+    Evaluate the entire artwork on every round:
     - Brief: Are the requested subjects, colors, and style present?
-    - Color: Can you distinguish the main shapes from their surroundings?
-    Do the colors support the mood and emphasis requested?
-    - Composition: Does your eye go to the right place first?
-    - Look for accidental overlaps, clipping, and stray pixels.
+    - Composition: Are the elements arranged clearly and purposefully?
+    - Color: Are shapes distinguishable, with appropriate contrast
+    and do the colors support the mood and emphasis requested?
+    - Geometry: Are proportions, positions, connections, and overlaps
+    visually coherent?
+    - Execution: Are there unintended gaps, clipping, overlaps,
+    or stray pixels?
 
-    - Recheck every issue from the previous feedback.
-    - Keep unresolved and partially fixed issues in your feedback.
-    - Identify any new material issues.
-    - Judge the entire artwork, not just the latest changes.
-    - Improvement does not mean completion.
+    Recheck every issue from previous feedback.
+    Keep unresolved or partially fixed issues and identify new
+    material defects. Improvement alone does not mean completion.
 
-    If any material issue remains, respond briefly:
+    ## Feedback format
+    If changes are needed, respond using:
 
     **Keep**
-    - Elements to preserve.
+    - Elements that should remain unchanged.
 
     **Change**
-    - All remaining issues.
+    - Each issue with a stable ID, approximate location,
+    and a description of what is visibly wrong.
+    - Reuse IDs for unresolved issues.
 
     **Next steps**
-    - Concrete drawing operations to fix the issues,
-    in priority order.
+    - Concrete, achievable drawing operations in priority order.
+    - Specify positions, sizes, colors, and drawing order
+    where useful.
 
-    Call exit_loop ONLY when ALL previous issues are resolved,
-    the user's brief is satisfied, and no material problems remain.
+    ## Completion
+    If the artwork satisfies the brief, all previous material issues
+    are resolved, and no new material defects remain, briefly state
+    the visible evidence and call the exit_loop tool.
+
+    Do not call exit_loop while material issues remain.
     """,
     tools=[exit_loop],
     before_model_callback=attach_canvas,
-    output_key="critic_feedback"
+    output_key="critic_feedback",
 )
 
 loop = LoopAgent(
