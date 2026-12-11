@@ -1,12 +1,13 @@
+import re
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parents[1] / "outputs"
+DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent / "output"
 
 class Canvas:
-    def __init__(self, name = "output", path = DEFAULT_OUTPUT_PATH):
+    def __init__(self, name = "round", path = DEFAULT_OUTPUT_PATH):
         self.img = Image.new("RGB", (200, 200), "white")
         self.draw = ImageDraw.Draw(self.img)
         self.name = name
@@ -36,7 +37,7 @@ class Canvas:
         Args:
             top_left: Top-left corner as [x, y].
             bottom_right: Bottom-right corner as [x, y].
-            color: Fill color, e.g. red or #FF0000.
+            color: Seven-character RGB hex color, e.g. #FFFFFF.
         """
         self.draw.rectangle(
             [tuple(top_left), tuple(bottom_right)],
@@ -54,7 +55,7 @@ class Canvas:
         Args:
             center: Center point as [x, y].
             radius: Circle radius in pixels.
-            color: Fill color, e.g. red or #FF0000.
+            color: Seven-character RGB hex color, e.g. #FFFFFF.
         """
         self.draw.circle(
             tuple(center),
@@ -74,7 +75,7 @@ class Canvas:
         Args:
             start: Starting point as [x, y].
             end: Ending point as [x, y].
-            color: Line color, e.g. red or #FF0000.
+            color: Seven-character RGB hex color, e.g. #FFFFFF.
             width: Line thickness in pixels. Defaults to 1.
         """
         self.draw.line(
@@ -96,7 +97,7 @@ class Canvas:
             vertex1: First vertex as [x, y].
             vertex2: Second vertex as [x, y].
             vertex3: Third vertex as [x, y].
-            color: Fill color, e.g. red or #FF0000.
+            color: Seven-character RGB hex color, e.g. #FFFFFF.
         """
         self.draw.polygon(
             [tuple(vertex1), tuple(vertex2), tuple(vertex3)],
