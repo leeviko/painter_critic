@@ -25,7 +25,7 @@ The first image is saved as `output/round_00.png`, followed by `round_01.png` an
 
 ## Demo and observations
 
-> Draw a peaceful sunset over a mountain range, with a lake reflecting the orange sun. Create a sense of depth using different shades of colour.
+> Draw a peaceful sunset over a mountain range, with a lake reflecting the sun. Create a sense of depth using different shades of colour. Use warm, stony colors for the mountains.
 
 | Round 1                          | Round 2                      | Round 3                     |
 | -------------------------------- | ---------------------------- | --------------------------- |
